@@ -1,0 +1,2 @@
+- name: calmos
+  use_gpu: false
