@@ -1,7 +1,7 @@
 # Additional pretrained MOS adapters
 
-WhiSQA and DNSMOS-C implement M4 and M5 of the
-October 2026 MOS survey. Both are optional, reference-free
+WhiSQA, DNSMOS-C, and CAL-MOS implement M4, M5, and M6 of the
+October 2026 MOS survey. They are optional, reference-free
 utterance metrics. Discovery imports neither backend nor downloads weights.
 These adapters have contract tests; numerical parity with real pretrained weights
 and domain/hardware qualification remain pending.
@@ -71,3 +71,30 @@ upstream inference on a fixed audio manifest spanning silence, short inputs,
 resampling and duration boundaries, with stated numerical tolerances. Contract
 tests use synthetic models and verify shape, preprocessing and output semantics;
 they do not establish human-label accuracy or numerical checkpoint parity.
+
+## CAL-MOS
+
+The optional `calmos` adapter implements M6 with the W2V-BERT 2.0 / BVCC
+Adapters + Mean head. Install `torch`, `torchaudio`, `transformers`,
+`huggingface_hub`, and `safetensors` in the scoring environment, then use
+[`calmos.yaml`](../egs/separate_metrics/calmos.yaml). Set `use_gpu: true` for CUDA.
+
+The first setup downloads the head and a roughly 2.3-GB frozen encoder.
+The adapter loads Hugging Face custom code with `trust_remote_code=True`, pinned
+along with the head to `6b090a18842c441f218a486df7a0e120bb53107c` from
+[`alefiury/CALMOS-W2V-BERT-2.0-BVCC`](https://huggingface.co/alefiury/CALMOS-W2V-BERT-2.0-BVCC/tree/6b090a18842c441f218a486df7a0e120bb53107c).
+The encoder and feature extractor are resolved together from
+[`facebook/w2v-bert-2.0`](https://huggingface.co/facebook/w2v-bert-2.0/tree/da985ba0987f70aaeb84a80f2851cfac8c697a7b)
+at `da985ba0987f70aaeb84a80f2851cfac8c697a7b`. Passing that local snapshot
+into the head configuration prevents upstream's nested loads from following
+an unpinned encoder revision. Both repositories declare MIT licenses.
+
+Input must be finite, nonempty mono audio. The adapter resamples to 16 kHz,
+uses the upstream feature extractor with attention masks and masked pooling,
+and emits `calmos_mos`, clipped to 1–5 as in upstream `predict`. It scores the
+whole utterance, without introducing a crop or chunk aggregation policy.
+
+Contract tests cover resampling, masking, clipping, malformed inputs/outputs,
+registry discovery, and pinned loading without downloading weights. Actual
+checkpoint parity against upstream `predict`, CPU/GPU comparison, throughput,
+and domain qualification remain pending; this is an experimental adapter.
