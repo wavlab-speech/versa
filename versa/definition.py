@@ -171,6 +171,15 @@ class GPUMetric(BaseMetric):
         return data
 
 
+class IncompleteMetricResult(RuntimeError):
+    """Carry usable output from an attempt that should stay pending on resume."""
+
+    def __init__(self, message, results):
+        """Retain the partial result in the metric's normal output format."""
+        super().__init__(message)
+        self.results = results
+
+
 class MetricFactory:
     """Factory for creating metric instances with dependency management."""
 
@@ -233,8 +242,8 @@ class MetricSuite:
     ) -> Dict[str, Any]:
         """Compute all metrics in the suite, mapping a failed metric to None."""
         return {
-            name: value
-            for name, (value, _) in self.compute_all_detailed(
+            name: value if error is None else None
+            for name, (value, error) in self.compute_all_detailed(
                 predictions, references, metadata
             ).items()
         }
@@ -244,10 +253,9 @@ class MetricSuite:
     ) -> Dict[str, tuple]:
         """Compute every metric, returning its value and failure separately.
 
-        Each entry is a ``(value, error)`` pair. ``error`` is the exception a
-        metric raised, in which case ``value`` is None; callers cannot otherwise
-        tell a failure from a metric that legitimately returned no score. The
-        full traceback is logged while the caller records a concise status."""
+        Each entry is a ``(value, error)`` pair. Ordinary exceptions have a null
+        value. IncompleteMetricResult retains its partial value so the scorer
+        can serialize it while recording the attempt as failed."""
         results = {}
         for name, metric in self.metrics.items():
             try:
@@ -255,6 +263,9 @@ class MetricSuite:
                     metric.compute(predictions, references, metadata),
                     None,
                 )
+            except IncompleteMetricResult as e:
+                self.logger.warning("Incomplete result for metric '%s': %s", name, e)
+                results[name] = (e.results, e)
             except Exception as e:
                 self.logger.error(
                     f"Error computing metric '{name}': {e}", exc_info=True
