@@ -1,0 +1,27 @@
+# Use with versa-score. For saved timelines, pass --io caption_jsonl.
+# To score audio, set longcap on each active metric. See docs/longcap.md.
+- name: caption_similarity
+  backend: embedding
+  # Use lexical for a model-free character trigram baseline.
+  min_iou: 0.1
+  # longcap: &longcap_client
+  #   model_path: ./models/LongCap-35B-A3B-FP8
+  #   server_url: http://127.0.0.1:20000
+  # reference_jsonl: references.jsonl
+  # attributes: ["语速", "音高语调", "混响特性"]
+  # model_revision: <Hugging Face commit hash>
+
+- name: longcap_descriptors
+  # longcap: *longcap_client
+  # Omit fields to keep all raw LongCap attributes.
+  fields:
+    speech:
+      language: 语言识别
+      speaking_rate: 语速
+      intonation: 音高语调
+    music:
+      tempo: 速度/BPM
+    sound_event:
+      sound_source: 声音事件识别
+      foreground_background: 前景-背景音区分
+      reverberation: 混响特性
