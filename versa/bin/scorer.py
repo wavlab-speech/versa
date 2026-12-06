@@ -305,7 +305,7 @@ def main():
             use_gt_text=(args.text is not None),
             use_gpu=args.use_gpu,
         )
-        validate_caption_output(args, score_config)
+        validate_caption_output(args, score_config, scorer.registry)
     except ValueError as e:
         parser.error(str(e))
 

@@ -7,6 +7,7 @@ import pytest
 import yaml
 
 from versa import caption_metrics
+from versa import config_validation
 from versa.bin import scorer, scorer_chunk
 from versa.caption_io import read_captions
 
@@ -280,3 +281,85 @@ def test_missing_transformers_only_prevents_embedding_setup(monkeypatch):
     with pytest.raises(ImportError, match="embedding backend requires Transformers"):
         caption_metrics.CaptionSimilarity()
     assert caption_metrics.CaptionSimilarity(backend="lexical").backend == "lexical"
+
+
+@pytest.mark.parametrize("entrypoint", [scorer, scorer_chunk])
+def test_corpus_output_protects_configured_caption_input(
+    tmp_path, monkeypatch, capsys, entrypoint
+):
+    """Reject a derived corpus filename that aliases a configured caption input."""
+    monkeypatch.setattr(config_validation, "_dependency_available", lambda name: True)
+    output = tmp_path / "scores.jsonl"
+    reference = tmp_path / "scores.jsonl.corpus"
+    original = b'{"key":"a","caption":"hello"}\n'
+    reference.write_bytes(original)
+    cfg = tmp_path / "config.yaml"
+    cfg.write_text(
+        yaml.safe_dump(
+            [
+                {
+                    "name": "caption_similarity",
+                    "backend": "lexical",
+                    "reference_jsonl": str(reference),
+                },
+                {"name": "fad"},
+            ]
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "versa-score",
+            "--io",
+            "soundfile",
+            "--pred",
+            str(tmp_path / "pred.scp"),
+            "--gt",
+            str(tmp_path / "gt.scp"),
+            "--score_config",
+            str(cfg),
+            "--output_file",
+            str(output),
+        ],
+    )
+    with pytest.raises(SystemExit) as exc:
+        entrypoint.main()
+    assert exc.value.code == 2
+    assert f"collision at {reference}" in capsys.readouterr().err
+    assert reference.read_bytes() == original
+
+
+def test_cli_tilde_is_a_literal_path_for_caption_output_check(
+    tmp_path, monkeypatch, capsys
+):
+    """Handle quoted CLI input paths the same way as the caption reader."""
+    monkeypatch.chdir(tmp_path)
+    literal = tmp_path / "~"
+    literal.mkdir()
+    path = literal / "pred.jsonl"
+    original = (json.dumps(timeline("a", [])) + "\n").encode()
+    path.write_bytes(original)
+    cfg = tmp_path / "config.yaml"
+    cfg.write_text("- name: longcap_descriptors\n", encoding="utf-8")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "versa-score",
+            "--io",
+            "caption_jsonl",
+            "--pred",
+            "~/pred.jsonl",
+            "--score_config",
+            str(cfg),
+            "--output_file",
+            "~/pred.jsonl",
+        ],
+    )
+    with pytest.raises(SystemExit) as exc:
+        scorer.main()
+    assert exc.value.code == 2
+    assert "collision at ~/pred.jsonl" in capsys.readouterr().err
+    assert path.read_bytes() == original

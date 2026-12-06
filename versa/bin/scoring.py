@@ -91,28 +91,50 @@ def load_score_config(args):
     return configure_metric_cache_dirs(score_config, args.cache_folder)
 
 
-def validate_caption_output(args, score_config):
+def _corpus_output_file(output_file):
+    """Derive the filename used by distributional scoring."""
+    return output_file + ".corpus" if output_file else None
+
+
+def _is_corpus_metric(registry, name):
+    """Identify metrics routed to the corpus scorer."""
+    metadata = registry.get_metadata(name)
+    return metadata is not None and metadata.category == MetricCategory.DISTRIBUTIONAL
+
+
+def validate_caption_output(args, score_config, registry):
     """Reject output paths that alias caption inputs before opening the writer."""
     if not args.output_file:
         return
     inputs = [
-        config.get(key)
+        Path(config[key]).expanduser()
         for config in score_config
         if config["name"] in {"caption_similarity", "longcap_descriptors"}
         for key in ("reference_jsonl", "predictions_jsonl", "pred_status_jsonl")
+        if config.get(key)
     ]
     if args.io == "caption_jsonl":
-        inputs.extend((args.pred, args.gt, args.text, args.score_config))
-    if not any(inputs):
+        inputs.extend(
+            Path(path)
+            for path in (args.pred, args.gt, args.text, args.score_config)
+            if path
+        )
+    if not inputs:
         return
 
-    output = Path(args.output_file).resolve()
-    for path in filter(None, inputs):
-        source = Path(path).expanduser().resolve()
-        if output == source or (
-            output.exists() and source.exists() and output.samefile(source)
-        ):
-            raise ValueError("--output_file must differ from all input files")
+    outputs = [args.output_file]
+    if any(_is_corpus_metric(registry, config["name"]) for config in score_config):
+        outputs.append(_corpus_output_file(args.output_file))
+    sources = [path.resolve() for path in inputs]
+    for path in outputs:
+        output = Path(path).resolve()
+        for source in sources:
+            if output == source or (
+                output.exists() and source.exists() and output.samefile(source)
+            ):
+                raise ValueError(
+                    f"--output_file must differ from all input files (collision at {path})"
+                )
 
 
 def run_scoring(
@@ -140,8 +162,7 @@ def run_scoring(
     corpus_score_config = []
     utterance_score_config = []
     for config in score_config:
-        metadata = scorer.registry.get_metadata(config["name"])
-        if metadata and metadata.category == MetricCategory.DISTRIBUTIONAL:
+        if _is_corpus_metric(scorer.registry, config["name"]):
             if corpus_defaults is not None:
                 config = {**corpus_defaults, **config}
             corpus_score_config.append(config)
@@ -233,7 +254,7 @@ def run_scoring(
             corpus_suite,
             corpus_gt,
             text_info,
-            output_file=args.output_file + ".corpus" if args.output_file else None,
+            output_file=_corpus_output_file(args.output_file),
             run_status=run_status,
         )
         logging.info("Corpus Summary: {}".format(corpus_score_info))
