@@ -18,6 +18,7 @@ from versa.bin.scoring import (
     load_inputs,
     load_score_config,
     run_scoring,
+    validate_caption_output,
 )
 from versa.config_validation import validate_score_config
 from versa.scorer_shared import VersaScorer
@@ -308,6 +309,7 @@ def main():
             use_gt_text=(args.text is not None),
             use_gpu=args.use_gpu,
         )
+        validate_caption_output(args, score_config)
     except ValueError as e:
         parser.error(str(e))
 

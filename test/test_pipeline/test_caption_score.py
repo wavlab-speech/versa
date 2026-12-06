@@ -6,7 +6,9 @@ import sys
 import pytest
 import yaml
 
-from versa.bin import scorer
+from versa import caption_metrics
+from versa.bin import scorer, scorer_chunk
+from versa.caption_io import read_captions
 
 
 def timeline(key, events):
@@ -189,3 +191,92 @@ def test_descriptors_accept_native_only_and_reject_duplicate_keys(score, capsys)
     with pytest.raises(SystemExit):
         score([prediction, prediction], config=config)
     assert "duplicate caption key 'a'" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "case,keys,message",
+    [
+        ("unknown", ["other"], "expected a unique key in native predictions"),
+        ("duplicate", ["a", "a"], "expected a unique key in native predictions"),
+        ("wrapped", ["a"], "expected a unique key in native predictions"),
+        ("missing", [], "status missing for some predictions"),
+    ],
+)
+def test_invalid_prediction_status_sidecar(tmp_path, case, keys, message):
+    """Require a one-to-one sidecar for native predictions only."""
+    prediction = timeline("a", [])
+    if case == "wrapped":
+        prediction = {
+            "key": "a",
+            "longcap_caption": {"status": "ok", "prediction": prediction},
+        }
+    pred = tmp_path / "predictions.jsonl"
+    pred.write_text(json.dumps(prediction) + "\n", encoding="utf-8")
+    statuses = tmp_path / "conversion.jsonl"
+    statuses.write_text(
+        "".join(json.dumps({"key": key, "status": "ok"}) + "\n" for key in keys),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match=message):
+        read_captions(pred, status_path=statuses)
+
+
+@pytest.mark.parametrize(
+    "entrypoint,io",
+    [(scorer, "caption_jsonl"), (scorer, "soundfile"), (scorer_chunk, "soundfile")],
+)
+@pytest.mark.parametrize(
+    "input_key", ["reference_jsonl", "predictions_jsonl", "pred_status_jsonl"]
+)
+def test_output_protects_configured_caption_inputs(
+    tmp_path, monkeypatch, capsys, entrypoint, io, input_key
+):
+    """Reject configured inputs as output before opening them in either scorer."""
+    cfg = tmp_path / "config.yaml"
+    inputs = {
+        key: tmp_path / f"{key}.jsonl"
+        for key in ("reference_jsonl", "predictions_jsonl", "pred_status_jsonl")
+    }
+    original = b'{"key":"a"}\n'
+    output = inputs[input_key]
+    output.write_bytes(original)
+    cfg.write_text(
+        yaml.safe_dump(
+            [
+                {
+                    "name": "caption_similarity",
+                    "backend": "lexical",
+                    **{key: str(path) for key, path in inputs.items()},
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "versa-score",
+            "--io",
+            io,
+            "--pred",
+            str(tmp_path / "pred"),
+            "--score_config",
+            str(cfg),
+            "--output_file",
+            str(output),
+        ],
+    )
+    with pytest.raises(SystemExit) as exc:
+        entrypoint.main()
+    assert exc.value.code == 2
+    assert "--output_file must differ from all input files" in capsys.readouterr().err
+    assert output.read_bytes() == original
+
+
+def test_missing_transformers_only_prevents_embedding_setup(monkeypatch):
+    """Fail at setup without Transformers and keep lexical scoring available."""
+    monkeypatch.setattr(caption_metrics, "find_spec", lambda name: None)
+    with pytest.raises(ImportError, match="embedding backend requires Transformers"):
+        caption_metrics.CaptionSimilarity()
+    assert caption_metrics.CaptionSimilarity(backend="lexical").backend == "lexical"

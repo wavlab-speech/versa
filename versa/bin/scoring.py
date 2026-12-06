@@ -1,6 +1,7 @@
 """Shared CLI setup and scoring after entrypoint-specific input preparation."""
 
 import logging
+from pathlib import Path
 
 import torch
 import yaml
@@ -88,6 +89,30 @@ def load_score_config(args):
         score_config = yaml.safe_load(f)
     configure_shared_cache_environment(args.cache_folder)
     return configure_metric_cache_dirs(score_config, args.cache_folder)
+
+
+def validate_caption_output(args, score_config):
+    """Reject output paths that alias caption inputs before opening the writer."""
+    if not args.output_file:
+        return
+    inputs = [
+        config.get(key)
+        for config in score_config
+        if config["name"] in {"caption_similarity", "longcap_descriptors"}
+        for key in ("reference_jsonl", "predictions_jsonl", "pred_status_jsonl")
+    ]
+    if args.io == "caption_jsonl":
+        inputs.extend((args.pred, args.gt, args.text, args.score_config))
+    if not any(inputs):
+        return
+
+    output = Path(args.output_file).resolve()
+    for path in filter(None, inputs):
+        source = Path(path).expanduser().resolve()
+        if output == source or (
+            output.exists() and source.exists() and output.samefile(source)
+        ):
+            raise ValueError("--output_file must differ from all input files")
 
 
 def run_scoring(

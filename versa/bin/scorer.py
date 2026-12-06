@@ -256,6 +256,7 @@ def main():
         load_inputs,
         load_score_config,
         run_scoring,
+        validate_caption_output,
     )
 
     configure_runtime(args)
@@ -304,6 +305,7 @@ def main():
             use_gt_text=(args.text is not None),
             use_gpu=args.use_gpu,
         )
+        validate_caption_output(args, score_config)
     except ValueError as e:
         parser.error(str(e))
 
@@ -315,13 +317,6 @@ def main():
             parser.error(
                 "--io caption_jsonl supports caption_similarity and longcap_descriptors"
             )
-        if args.output_file:
-            from pathlib import Path
-
-            output = Path(args.output_file).resolve()
-            inputs = (args.pred, args.gt, args.text, args.score_config)
-            if any(path and output == Path(path).resolve() for path in inputs):
-                parser.error("--output_file must differ from all input files")
 
     score_metadata = {
         config["name"]: scorer.registry.get_metadata(config["name"])

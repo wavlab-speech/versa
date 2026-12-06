@@ -5,6 +5,7 @@ import math
 import unicodedata
 from collections import Counter, defaultdict
 from dataclasses import dataclass
+from importlib.util import find_spec
 from statistics import mean
 
 import numpy as np
@@ -193,6 +194,11 @@ class CaptionSimilarity:
         """Configure text similarity and time matching, loading the model on demand."""
         if backend not in ("embedding", "lexical"):
             raise ValueError("backend must be 'embedding' or 'lexical'")
+        if backend == "embedding" and find_spec("transformers") is None:
+            raise ImportError(
+                "The embedding backend requires Transformers. "
+                "Install the VERSA ml extra or set backend: lexical."
+            )
         threshold = to_float(min_iou)
         if threshold is None or not 0 <= threshold <= 1:
             raise ValueError("min_iou must be between 0 and 1")
