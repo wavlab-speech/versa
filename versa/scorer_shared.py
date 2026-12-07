@@ -77,6 +77,7 @@ def _score_utterance_worker(utterance):
     scorer = VersaScorer(MetricRegistry())
 
     gen_sr, gen_wav = load_audio(gen_file, io)
+    source_dtype = gen_wav.dtype.name
     gen_wav = wav_normalize(gen_wav)
     metric_names = _worker_metric_suite.metrics.keys()
     if not scorer._validate_audio(gen_wav, gen_sr, key, "generated", metric_names):
@@ -95,7 +96,11 @@ def _score_utterance_worker(utterance):
         signatures=metric_signatures(_worker_metric_suite.metrics),
     )
     return processor.process_batch(
-        [UtteranceTask(key, gen_wav, gt_wav, gen_sr, text, pending, None, inputs)]
+        [
+            UtteranceTask(
+                key, gen_wav, gt_wav, gen_sr, text, pending, None, inputs, source_dtype
+            )
+        ]
     )[0]
 
 
@@ -171,6 +176,7 @@ def _metric_cache_namespace(metric_name, metric_config=None):
         return "huggingface" if backend == "huggingface" else "espnet_model_zoo"
     if name.startswith(("qwen2_audio_", "qwen_omni_")) or name in {
         "hubert_wer",
+        "jev_nisqa_live",
         "pam",
     }:
         return "huggingface"
@@ -627,6 +633,7 @@ class UtteranceTask(NamedTuple):
     pending: Optional[Any] = None
     existing: Optional[Dict[str, Any]] = None
     inputs: Optional[str] = None
+    source_dtype: Optional[str] = None
 
 
 class ScoreProcessor:
@@ -680,6 +687,8 @@ class ScoreProcessor:
                 "text": task.text,
                 "general_cache": {"whisper_hyp_text": None},
             }
+            if task.source_dtype is not None:
+                metadata["source_dtype"] = task.source_dtype
             utt_score = _score_with_status(
                 self.metric_suite,
                 task.key,
@@ -891,6 +900,7 @@ class VersaScorer:
 
                 # Step1: Load and validate generated audio
                 gen_sr, gen_wav = load_audio(gen_files[key], io)
+                source_dtype = gen_wav.dtype.name
                 gen_wav = wav_normalize(gen_wav)
 
                 if not self._validate_audio(
@@ -948,6 +958,7 @@ class VersaScorer:
                     pending_by_key.get(key),
                     existing_scores.get(key),
                     input_signatures.get(key),
+                    source_dtype,
                 )
                 cache_info.append(utterance_info)
 
