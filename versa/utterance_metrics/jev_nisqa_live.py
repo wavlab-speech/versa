@@ -100,6 +100,9 @@ class JevNisqaLiveMetric(BaseMetric):
             raise ValueError("Jev requires a nonempty mono waveform")
         if waveform.dtype == np.int16:
             waveform = waveform.astype(np.float32) / 32768
+        elif (metadata or {}).get("source_dtype") == "int16":
+            # VERSA's file scorer divided PCM16 samples by 32767 in wav_normalize.
+            waveform = waveform * (32767 / 32768)
         if (
             waveform.dtype.kind != "f"
             or not np.isfinite(waveform).all()

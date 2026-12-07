@@ -51,6 +51,7 @@ def test_reuses_model_and_preserves_pcm(monkeypatch):
         ([np.nan], 16000),
         ([np.inf], 16000),
         ([1.02], 16000),
+        ([-32768 / 32767, 0.0], 16000),
         ([True], 16000),
         ([0.0], True),
         ([0.0], 0),
