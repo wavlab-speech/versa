@@ -238,6 +238,11 @@ METRIC_MODULES = (
         ("NisqaMetric", "register_nisqa_metric"),
     ),
     MetricModuleSpec(
+        "versa.utterance_metrics.jev_nisqa_live",
+        ("JevNisqaLiveMetric", "register_jev_nisqa_live_metric"),
+        "Install the Jev SDK and prepare weights following docs/jev_nisqa_live.md",
+    ),
+    MetricModuleSpec(
         "versa.utterance_metrics.distill_mos",
         ("DistillMosMetric", "register_distill_mos_metric"),
         "Please install Distill-MOS following tools/install_distill_mos.sh",

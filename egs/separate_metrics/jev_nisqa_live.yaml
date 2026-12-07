@@ -1,0 +1,5 @@
+# CPU, no reference. Prepare the two pinned snapshots in docs/jev_nisqa_live.md.
+- name: jev_nisqa_live
+  # Optional: use local files instead of the Hugging Face cache.
+  # checkpoint: /path/to/base-snapshot
+  # decision_head: /path/to/decision-head.json

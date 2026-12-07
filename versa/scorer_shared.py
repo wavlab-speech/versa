@@ -171,6 +171,7 @@ def _metric_cache_namespace(metric_name, metric_config=None):
         return "huggingface" if backend == "huggingface" else "espnet_model_zoo"
     if name.startswith(("qwen2_audio_", "qwen_omni_")) or name in {
         "hubert_wer",
+        "jev_nisqa_live",
         "pam",
     }:
         return "huggingface"
