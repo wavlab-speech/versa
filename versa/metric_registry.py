@@ -170,6 +170,18 @@ METRIC_MODULES = (
         ("QwenOmniMetric", "register_qwen_omni_metric"),
     ),
     MetricModuleSpec(
+        "versa.utterance_metrics.longcap",
+        ("LongCapCaptionMetric", "LongCapDiarizeMetric", "register_longcap_metric"),
+    ),
+    MetricModuleSpec(
+        "versa.utterance_metrics.caption_analysis",
+        (
+            "CaptionSimilarityMetric",
+            "LongCapDescriptorsMetric",
+            "register_caption_analysis_metric",
+        ),
+    ),
+    MetricModuleSpec(
         "versa.utterance_metrics.scoreq",
         (
             "ScoreqMetric",

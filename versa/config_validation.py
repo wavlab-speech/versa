@@ -157,6 +157,17 @@ def validate_score_config(
                 )
             )
 
+        if metadata.name == "caption_similarity" and not (
+            use_gt or use_gt_text or config.get("reference_jsonl")
+        ):
+            errors.append(
+                ScoreConfigValidationError(
+                    index,
+                    metric_name,
+                    "requires a reference from --gt, --text, or reference_jsonl",
+                )
+            )
+
         if _requires_gpu_flag(metadata.name) and not use_gpu:
             errors.append(
                 ScoreConfigValidationError(

@@ -82,8 +82,8 @@ def get_parser() -> argparse.Namespace:
         "--io",
         type=str,
         default="kaldi",
-        choices=["kaldi", "soundfile", "dir"],
-        help="io interface to use",
+        choices=["kaldi", "soundfile", "dir", "caption_jsonl"],
+        help="Input interface. Use caption_jsonl for saved caption metrics.",
     )
     parser.add_argument(
         "--verbose",
@@ -256,6 +256,7 @@ def main():
         load_inputs,
         load_score_config,
         run_scoring,
+        validate_caption_output,
     )
 
     configure_runtime(args)
@@ -304,8 +305,18 @@ def main():
             use_gt_text=(args.text is not None),
             use_gpu=args.use_gpu,
         )
+        validate_caption_output(args, score_config, scorer.registry)
     except ValueError as e:
         parser.error(str(e))
+
+    if args.io == "caption_jsonl":
+        caption_metrics = {"caption_similarity", "longcap_descriptors"}
+        if multi_source_mode or any(
+            entry["name"] not in caption_metrics for entry in score_config
+        ):
+            parser.error(
+                "--io caption_jsonl supports caption_similarity and longcap_descriptors"
+            )
 
     score_metadata = {
         config["name"]: scorer.registry.get_metadata(config["name"])
@@ -378,7 +389,12 @@ def main():
             "multi-source metrics require ordered --pred_sources and --gt_sources"
         )
 
-    gen_files, gt_files, text_info = load_inputs(args)
+    try:
+        gen_files, gt_files, text_info = load_inputs(args)
+    except (OSError, ValueError) as e:
+        if args.io != "caption_jsonl":
+            raise
+        parser.error(str(e))
     logging.info("The number of utterances = %d", len(gen_files))
     run_status = RunStatus()
     has_metrics, score_info = run_scoring(

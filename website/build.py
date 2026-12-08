@@ -47,6 +47,13 @@ PAGES = [
         None,
     ),
     (
+        "longcap",
+        "LongCap",
+        "Generate timestamped captions and evaluate saved results.",
+        "docs/longcap.md",
+        None,
+    ),
+    (
         "visualization",
         "Visualization",
         "Turn evaluation results into reports and charts.",

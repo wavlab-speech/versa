@@ -1,0 +1,20 @@
+# Start a LongCap server and install its CPU client. See docs/longcap.md.
+# The local model directory must match the checkpoint served by server_url.
+- name: longcap_caption
+  model_path: ./models/LongCap-35B-A3B-FP8
+  server_url: http://127.0.0.1:20000
+  cache_dir: ./versa_cache/longcap_caption
+  # client_executable: /path/to/longcap-client/.venv/bin/longcap
+  # http_timeout: 1800
+  # max_tokens: 8192
+  # max_retried_chunks: 20
+  # future_start_guard: false
+
+# Use a server with the long profile for diarization.
+- name: longcap_diarize
+  model_path: ./models/LongCap-35B-A3B-FP8
+  server_url: http://127.0.0.1:20000
+  cache_dir: ./versa_cache/longcap_diarize
+  # client_executable: /path/to/longcap-client/.venv/bin/longcap
+  # http_timeout: 1800
+  # max_tokens: 32768

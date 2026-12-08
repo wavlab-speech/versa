@@ -313,6 +313,28 @@ metric`, or corpus-only configurations.
 metric resources before moving to the next metric. This can reduce peak GPU
 memory when many model-backed metrics are configured together.
 
+### LongCap captioning and evaluation
+
+Use `longcap_caption` for timestamped speech, music, and sound events, and
+`longcap_diarize` for speaker-attributed transcripts. The
+[LongCap setup guide](docs/longcap.md) covers live inference, server and
+checkpoint configuration, and how to reuse saved caption results.
+
+To score saved captions, run `caption_similarity` and `longcap_descriptors`
+through the standard scorer from a VERSA checkout.
+
+```bash
+versa-score --io caption_jsonl \
+    --pred longcap_results.jsonl --gt references.jsonl \
+    --score_config egs/separate_metrics/longcap_scoring.yaml \
+    --output_file caption_metrics.jsonl
+```
+
+The [caption metrics guide](docs/longcap.md#caption-metrics-in-versa) shows
+the reference formats and outputs. The example config uses the embedding
+backend from the `ml` extra. Set `backend: lexical` to score saved captions
+without a model download or a LongCap server.
+
 ### Metric Discovery
 
 Use the `versa-score` CLI to inspect available metrics and generate starter
