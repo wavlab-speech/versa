@@ -78,6 +78,10 @@ includes both. Use `backend: lexical` for model-free scoring or install the
 
 ### Saved captions
 
+From the VERSA checkout, point the scorer at your saved captions and
+references. Set `backend: lexical` in the example YAML to run this workflow
+without downloading a model or connecting to a LongCap server.
+
 ```bash
 versa-score --io caption_jsonl \
     --pred longcap_results.jsonl --gt references.jsonl \
@@ -86,11 +90,18 @@ versa-score --io caption_jsonl \
 ```
 
 `--pred` accepts native LongCap timeline JSONL or the original VERSA results.
-`--gt` accepts either timeline format or rows such as
-`{"key":"recording_001","caption":"A short exchange followed by applause."}`.
-Inputs are joined by recording key. Timestamped pairs should use a shared
-time origin. Remove `caption_similarity` from the YAML and omit `--gt` to
-extract only descriptors.
+`--gt` accepts either timeline format or one clip caption per recording.
+These examples show a clip reference and a timestamped reference. Use one
+format per recording.
+
+```jsonl
+{"key":"clip_001","caption":"A short exchange followed by applause."}
+{"key":"recording_001","duration":60.0,"events":[{"start":33.2,"end":35.8,"attributes":{"type":"speech","文字转写":"Hello"}}]}
+```
+
+Inputs are paired by `key`. Timestamped pairs should use a shared time
+origin. To extract descriptors only, keep `longcap_descriptors` in the
+YAML and omit `--gt`.
 
 ### Audio inputs
 
@@ -107,7 +118,18 @@ paired audio supplied by `--gt`, in that order. For paired audio, LongCap
 generates a timeline for each side using the same settings. To reuse saved
 predictions alongside regular waveform metrics, set `predictions_jsonl` in
 each caption metric. You can also set `pred_status_jsonl` to an upstream
-`conversion.jsonl` when loading native predictions this way.
+`conversion.jsonl` when loading native predictions this way. The status
+file must contain exactly one row for each prediction key. Use the
+embedded status when reading VERSA result rows.
+
+### Input and output paths
+
+Choose an output path distinct from the caption inputs, including
+`reference_jsonl`, `predictions_jsonl`, and `pred_status_jsonl` set in YAML.
+If the config includes a corpus metric, the scorer also checks the derived
+`<output_file>.corpus` path for collisions. Configured caption paths expand
+`~`. For CLI paths, leave the tilde unquoted for shell expansion or use
+absolute paths.
 
 ### Outputs
 
