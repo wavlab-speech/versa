@@ -69,6 +69,7 @@ We include x mark if the metric is auto-installed in versa.
 | New |   | LongCap timestamped speech, music, and sound event captions | longcap_caption | longcap_caption | [Setup and usage](longcap.md) | [paper](https://arxiv.org/abs/2611.11125) |
 | New |   | LongCap speaker-attributed transcription | longcap_diarize | longcap_diarize | [Setup and usage](longcap.md) | [paper](https://arxiv.org/abs/2611.11125) |
 | New |   | LongCap timestamped attribute descriptors | longcap_descriptors | longcap_descriptors | [Setup and usage](longcap.md#caption-metrics-in-versa) | - |
+| New |   | Vox-Profile WavLM-Large speech and speaker trait profiles | vox_profile | vox_profile | [Setup and validation](vox_profile.md) | [paper](https://arxiv.org/abs/2505.14648) |
 | 47 | x | Dimensional Emotion | emo_vad | arousal_emo_vad, valence_emo_vad, dominance_emo_vad | [w2v2-how-to](https://github.com/audeering/w2v2-how-to) | [paper](https://arxiv.org/pdf/2203.07378) |
 | 48 | x | Uni-VERSA (Versatile Speech Assessment with a Unified Framework) | universa, universa_noref, universa_audioref, universa_textref, universa_fullref | universa_{sub_metrics} | [Uni-VERSA](https://huggingface.co/collections/espnet/universa-6834e7c0a28225bffb6e2526) | [paper](https://arxiv.org/abs/2505.20741) |
 | 49 |   | ARECHO (Audio Reference Echo Cancellation and Codec Quality Assessment) - No Reference | arecho, arecho_noref | arecho_{sub_metrics} | [ARECHO](https://huggingface.co/espnet/arecho_base_v0) | [paper](https://arxiv.org/abs/2505.20741) |

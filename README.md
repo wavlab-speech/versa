@@ -335,6 +335,13 @@ the reference formats and outputs. The example config uses the embedding
 backend from the `ml` extra. Set `backend: lexical` to score saved captions
 without a model download or a LongCap server.
 
+### Vox-Profile speech and speaker descriptions
+
+Use `vox_profile` for configurable WavLM-Large speech and speaker traits,
+including accent, voice quality, fluency, emotion, and age/sex estimates.
+See the [Vox-Profile guide](docs/vox_profile.md) for optional installation,
+head selection and timestamped window profiles.
+
 ### Metric Discovery
 
 Use the `versa-score` CLI to inspect available metrics and generate starter
