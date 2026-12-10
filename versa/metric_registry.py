@@ -268,6 +268,11 @@ METRIC_MODULES = (
         "Please install SigMOS dependencies and retry",
     ),
     MetricModuleSpec(
+        "versa.utterance_metrics.calmos",
+        ("CalmosMetric", "register_calmos_metric"),
+        "Please set up CAL-MOS following docs/pretrained_mos.md",
+    ),
+    MetricModuleSpec(
         "versa.utterance_metrics.whisqa",
         ("WhisqaMetric", "register_whisqa_metric"),
         "Please set up WhiSQA following docs/pretrained_mos.md",
