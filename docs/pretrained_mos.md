@@ -89,7 +89,8 @@ at `da985ba0987f70aaeb84a80f2851cfac8c697a7b`. Passing that local snapshot
 into the head configuration prevents upstream's nested loads from following
 an unpinned encoder revision. If the cache path contains “whisper”, VERSA
 uses a temporary filesystem alias to the same snapshot during model setup
-so the head selects the W2V-BERT architecture. Both repositories declare MIT licenses.
+so the head selects W2V-BERT and loads the feature extractor from that snapshot
+before removing the alias. Both repositories declare MIT licenses.
 
 Input must be finite, nonempty mono audio. The adapter resamples to 16 kHz,
 uses the upstream feature extractor with attention masks and masked pooling,

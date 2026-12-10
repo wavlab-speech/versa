@@ -56,6 +56,9 @@ def calmos_setup(use_gpu=False):
             config=config,
         )
         if "whisper" in backbone.lower():
+            # The feature extractor is lazy; resolve it from the pinned alias
+            # before removing that alias.
+            _ = model.feature_extractor
             # Both nested loads have completed. Keep the canonical architecture
             # name instead of the temporary alias on the loaded model.
             model.config.backbone_name = BACKBONE_ID

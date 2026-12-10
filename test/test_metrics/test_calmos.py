@@ -2,7 +2,7 @@
 
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, PropertyMock
 import sys
 
 import numpy as np
@@ -80,6 +80,7 @@ def test_setup_pins_nested_backbone(
     )
     backbone.mkdir(parents=True)
     (backbone / "config.json").write_text("{}")
+    (backbone / "preprocessor_config.json").write_text("{}")
     temp_root = tmp_path / ("whisper-temp" if temp_has_whisper else "temp")
     temp_root.mkdir()
     monkeypatch.setattr(calmos, "gettempdir", lambda: str(temp_root))
@@ -94,6 +95,8 @@ def test_setup_pins_nested_backbone(
     model.to.return_value = model
     model.eval.return_value = model
     loaded_paths = []
+    extractor_paths = []
+    extractor = object()
 
     def load_head(*args, **kwargs):
         """Mimic the upstream path-based architecture selection and nested load."""
@@ -105,6 +108,16 @@ def test_setup_pins_nested_backbone(
         loaded_paths.append(loaded.absolute())
         return model
 
+    def load_feature_extractor():
+        """Resolve the feature extractor lazily and cache it as upstream does."""
+        if not extractor_paths:
+            loaded = Path(model.config.backbone_name)
+            assert loaded.resolve() == backbone.resolve()
+            assert (loaded / "preprocessor_config.json").is_file()
+            extractor_paths.append(loaded.absolute())
+        return extractor
+
+    type(model).feature_extractor = PropertyMock(side_effect=load_feature_extractor)
     auto_model = SimpleNamespace(from_pretrained=Mock(side_effect=load_head))
     monkeypatch.setitem(
         sys.modules, "huggingface_hub", SimpleNamespace(snapshot_download=snapshot)
@@ -121,9 +134,13 @@ def test_setup_pins_nested_backbone(
     if cache_has_whisper:
         assert config.backbone_name == calmos.BACKBONE_ID
         assert not loaded_paths[0].exists()
+        assert extractor_paths == loaded_paths
     else:
         assert config.backbone_name == snapshot.return_value
         assert loaded_paths[0] == backbone
+        assert not extractor_paths
+    assert model.feature_extractor is extractor
+    assert extractor_paths == loaded_paths
     assert (backbone / "config.json").is_file()
     assert (
         auto_config.from_pretrained.call_args.kwargs["revision"]
