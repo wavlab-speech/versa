@@ -1,5 +1,6 @@
 """CAL-MOS adapter contracts without downloading pretrained models."""
 
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
 import sys
@@ -66,14 +67,45 @@ def test_invalid_output(scores):
         calmos.calmos_calculate(Model(scores), np.zeros(16000), 16000)
 
 
-def test_setup_pins_nested_backbone(monkeypatch):
-    snapshot = Mock(return_value="/cache/snapshots/pinned-encoder")
+@pytest.mark.parametrize(
+    "cache_has_whisper,temp_has_whisper",
+    [(False, False), (True, False), (True, True)],
+)
+def test_setup_pins_nested_backbone(
+    monkeypatch, tmp_path, cache_has_whisper, temp_has_whisper
+):
+    """Pin both nested loads without triggering upstream's Whisper branch."""
+    backbone = (
+        tmp_path / ("WhIsPeR-cache" if cache_has_whisper else "cache") / "snapshot"
+    )
+    backbone.mkdir(parents=True)
+    (backbone / "config.json").write_text("{}")
+    temp_root = tmp_path / ("whisper-temp" if temp_has_whisper else "temp")
+    temp_root.mkdir()
+    monkeypatch.setattr(calmos, "gettempdir", lambda: str(temp_root))
+    monkeypatch.chdir(temp_root)
+    snapshot = Mock(return_value=str(backbone))
     config = SimpleNamespace(backbone_name=calmos.BACKBONE_ID)
-    auto_config = SimpleNamespace(from_pretrained=Mock(return_value=config))
+    auto_config = SimpleNamespace(
+        from_pretrained=Mock(return_value=config), for_model=Mock()
+    )
     model = Mock()
+    model.config = config
     model.to.return_value = model
     model.eval.return_value = model
-    auto_model = SimpleNamespace(from_pretrained=Mock(return_value=model))
+    loaded_paths = []
+
+    def load_head(*args, **kwargs):
+        """Mimic the upstream path-based architecture selection and nested load."""
+        name = kwargs["config"].backbone_name
+        assert "whisper" not in name.lower()
+        loaded = Path(name)
+        assert loaded.resolve() == backbone.resolve()
+        assert (loaded / "config.json").is_file()
+        loaded_paths.append(loaded.absolute())
+        return model
+
+    auto_model = SimpleNamespace(from_pretrained=Mock(side_effect=load_head))
     monkeypatch.setitem(
         sys.modules, "huggingface_hub", SimpleNamespace(snapshot_download=snapshot)
     )
@@ -83,8 +115,16 @@ def test_setup_pins_nested_backbone(monkeypatch):
         SimpleNamespace(AutoConfig=auto_config, AutoModel=auto_model),
     )
     assert calmos.calmos_setup() is model
+    auto_config.for_model.assert_called_once_with("wav2vec2-bert")
     assert snapshot.call_args.kwargs["revision"] == calmos.BACKBONE_REVISION
-    assert config.backbone_name == snapshot.return_value
+    assert len(loaded_paths) == 1
+    if cache_has_whisper:
+        assert config.backbone_name == calmos.BACKBONE_ID
+        assert not loaded_paths[0].exists()
+    else:
+        assert config.backbone_name == snapshot.return_value
+        assert loaded_paths[0] == backbone
+    assert (backbone / "config.json").is_file()
     assert (
         auto_config.from_pretrained.call_args.kwargs["revision"]
         == calmos.MODEL_REVISION
@@ -97,6 +137,25 @@ def test_setup_pins_nested_backbone(monkeypatch):
     )
     model.to.assert_called_once_with("cpu")
     model.eval.assert_called_once_with()
+
+
+def test_setup_rejects_transformers_without_wav2vec2_bert(monkeypatch):
+    """Fail before downloading weights when Transformers lacks the encoder."""
+    download = Mock()
+    auto_config = SimpleNamespace(
+        for_model=Mock(side_effect=ValueError("Unrecognized model"))
+    )
+    monkeypatch.setitem(
+        sys.modules, "huggingface_hub", SimpleNamespace(snapshot_download=download)
+    )
+    monkeypatch.setitem(
+        sys.modules,
+        "transformers",
+        SimpleNamespace(AutoConfig=auto_config, AutoModel=Mock()),
+    )
+    with pytest.raises(ImportError, match="transformers>=4.37.0"):
+        calmos.calmos_setup()
+    download.assert_not_called()
 
 
 def test_discovery_and_compute(monkeypatch):

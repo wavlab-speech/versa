@@ -1,5 +1,10 @@
 """Optional CAL-MOS W2V-BERT 2.0 / BVCC quality prediction."""
 
+from contextlib import ExitStack
+from pathlib import Path
+from tempfile import TemporaryDirectory, gettempdir
+import os
+
 from versa.definition import BaseMetric, MetricCategory, MetricMetadata, MetricType
 
 MODEL_ID = "alefiury/CALMOS-W2V-BERT-2.0-BVCC"
@@ -13,6 +18,11 @@ def calmos_setup(use_gpu=False):
     from huggingface_hub import snapshot_download
     from transformers import AutoConfig, AutoModel
 
+    try:
+        AutoConfig.for_model("wav2vec2-bert")
+    except ValueError as exc:
+        raise ImportError("CAL-MOS requires transformers>=4.37.0") from exc
+
     backbone = snapshot_download(
         BACKBONE_ID,
         revision=BACKBONE_REVISION,
@@ -23,14 +33,32 @@ def calmos_setup(use_gpu=False):
     )
     # Upstream loads the encoder and feature extractor from this field without
     # accepting a revision. A resolved snapshot path pins both nested loads.
-    config.backbone_name = backbone
-    model = AutoModel.from_pretrained(
-        MODEL_ID,
-        revision=MODEL_REVISION,
-        code_revision=MODEL_REVISION,
-        trust_remote_code=True,
-        config=config,
-    )
+    with ExitStack() as stack:
+        config.backbone_name = backbone
+        if "whisper" in backbone.lower():
+            # The upstream head selects Whisper by substring, not model type.
+            # Give it a neutral filesystem alias to the exact pinned snapshot.
+            temp_root = gettempdir()
+            relative = "whisper" in temp_root.lower()
+            directory = stack.enter_context(
+                TemporaryDirectory(
+                    prefix="versa-calmos-", dir="." if relative else temp_root
+                )
+            )
+            alias = Path(directory) / "encoder"
+            alias.symlink_to(Path(backbone).resolve(), target_is_directory=True)
+            config.backbone_name = os.path.relpath(alias) if relative else str(alias)
+        model = AutoModel.from_pretrained(
+            MODEL_ID,
+            revision=MODEL_REVISION,
+            code_revision=MODEL_REVISION,
+            trust_remote_code=True,
+            config=config,
+        )
+        if "whisper" in backbone.lower():
+            # Both nested loads have completed. Keep the canonical architecture
+            # name instead of the temporary alias on the loaded model.
+            model.config.backbone_name = BACKBONE_ID
     return model.to("cuda" if use_gpu else "cpu").eval()
 
 

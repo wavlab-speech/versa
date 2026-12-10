@@ -75,7 +75,7 @@ they do not establish human-label accuracy or numerical checkpoint parity.
 ## CAL-MOS
 
 The optional `calmos` adapter implements M6 with the W2V-BERT 2.0 / BVCC
-Adapters + Mean head. Install `torch`, `torchaudio`, `transformers`,
+Adapters + Mean head. Install `torch`, `torchaudio`, `transformers>=4.37.0`,
 `huggingface_hub`, and `safetensors` in the scoring environment, then use
 [`calmos.yaml`](../egs/separate_metrics/calmos.yaml). Set `use_gpu: true` for CUDA.
 
@@ -87,7 +87,9 @@ The encoder and feature extractor are resolved together from
 [`facebook/w2v-bert-2.0`](https://huggingface.co/facebook/w2v-bert-2.0/tree/da985ba0987f70aaeb84a80f2851cfac8c697a7b)
 at `da985ba0987f70aaeb84a80f2851cfac8c697a7b`. Passing that local snapshot
 into the head configuration prevents upstream's nested loads from following
-an unpinned encoder revision. Both repositories declare MIT licenses.
+an unpinned encoder revision. If the cache path contains “whisper”, VERSA
+uses a temporary filesystem alias to the same snapshot during model setup
+so the head selects the W2V-BERT architecture. Both repositories declare MIT licenses.
 
 Input must be finite, nonempty mono audio. The adapter resamples to 16 kHz,
 uses the upstream feature extractor with attention masks and masked pooling,
