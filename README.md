@@ -53,10 +53,10 @@ Try our interactive demo from the Interspeech 2024 Tutorial:
 
 ### Basic Installation
 
-Install the stable release from PyPI:
+Install the stable release directly from its GitHub tag:
 
 ```bash
-python -m pip install versa-speech-audio-toolkit==1.2.0
+python -m pip install git+https://github.com/wavlab-speech/versa.git@v1.2.0
 ```
 
 Python 3.10 or newer is required. Kaldi `ark`/`scp` audio input uses
