@@ -10,9 +10,11 @@
 [![arXiv](https://img.shields.io/badge/arXiv-2412.17667-b31b1b.svg)](https://arxiv.org/abs/2412.17667)
 [![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
 
-VERSA (Versatile Evaluation of Speech and Audio) is a comprehensive toolkit for evaluating speech and audio quality. It provides seamless access to over 90 evaluation/profiling metrics with 10x variants, enabling researchers and developers to assess audio quality through multiple dimensions.
+VERSA (Versatile Evaluation of Speech and Audio) is a comprehensive toolkit for evaluating speech and audio quality. It brings a broad collection of speech, audio, and music evaluation and profiling metrics into a unified scoring workflow. See the [current metric count and counting methodology](https://wavlab-speech.github.io/versa/docs/statistics/).
 
 ## 🚨 Exciting News
+- December 2026 - VERSA v1.2.0: expanded pretrained quality metrics and timestamped audio understanding, more reliable scoring, and a new documentation website.
+- September 2026 - VERSA v1.1.0: registry-backed metrics, metric discovery, local parallel scoring, reporting, SongEval, and WavLM speaker similarity.
 - May 2026 - Completed the metric object-oriented migration cleanup, including
   registry-backed corpus FAD, individual FAD, and KID metrics.
 - Sep 2025 - Add visualization and text LLM summarization supports for VERSA-v2.
@@ -21,9 +23,22 @@ VERSA (Versatile Evaluation of Speech and Audio) is a comprehensive toolkit for 
 - Feb 2025 – Integrated support for Qwen2-Audio-based perceptual metrics, extending VERSA's capacity for LLM-informed audio quality profiling
 - Dec 2024 – Official release of VERSA v1.0, featuring 90+ evaluation metrics and full integration with ESPnet and Slurm-based distributed evaluation
 
+## What's new in v1.2.0
+
+Since [v1.1.0](https://github.com/wavlab-speech/versa/releases/tag/v1.1.0):
+
+- **Audio understanding:** LongCap captioning and speaker-attributed transcription (`longcap_caption`, `longcap_diarize`), plus `caption_similarity` and `longcap_descriptors` for evaluating saved timestamped captions. See the [LongCap guide](docs/longcap.md).
+- **Speech quality:** KOMOS (Korean MOS), WhiSQA, DNSMOS-C, Distill-MOS, and CAL-MOS. See the [pretrained MOS guide](docs/pretrained_mos.md) and [Distill-MOS guide](docs/distill_mos.md) for optional dependencies, checkpoints, and validation status. Checkpoint parity with the original implementations is still pending for WhiSQA, DNSMOS-C, Distill-MOS, and CAL-MOS.
+- **Source separation:** MAPSS perceptual separation and match metrics, with ordered multi-source inputs and retained frame-level diagnostics. Multi-source signal metrics also support opt-in permutation-invariant matching.
+- **Reliable, scalable evaluation:** metric-level completion tracking and input-aware resume, strict failure reporting, isolated lazy imports, consistent result aggregation, and Slurm resource safeguards.
+- **Installation and interoperability:** Python 3.10+; OmniIO replaces kaldiio while preserving Kaldi input syntax; Uni-VERSA and ARECHO now use released ESPnet AQA inference. Discrete-speech backends remain opt-in. The package now validates both sdist and wheel metadata and tests installed wheels independently of the checkout.
+- **Documentation and maintenance:** a new [documentation website](https://wavlab-speech.github.io/versa/) with a live [metric catalog](https://wavlab-speech.github.io/versa/docs/metrics/) and [dated metric statistics](https://wavlab-speech.github.io/versa/docs/statistics/), expanded CI, and enforced docstring coverage.
+
+See the [full change comparison](https://github.com/wavlab-speech/versa/compare/v1.1.0...v1.2.0) for all changes.
+
 ## 🚀 Features
 
-- **Comprehensive**: 90+ metrics covering perceptual quality, intelligibility, and technical measurements (check [full metrics documentation](https://wavlab-speech.github.io/versa/docs/metrics/) for a complete list)
+- **Comprehensive**: metrics covering perceptual quality, intelligibility, audio understanding, and technical measurements (check [full metrics documentation](https://wavlab-speech.github.io/versa/docs/metrics/) for a complete list)
 - **Integrated**: Widely used in speech toolkits and challenges (check the [incomplete list of toolkits/challenges](https://wavlab-speech.github.io/versa/docs/community/) using versa)
 - **Flexible**: Support for various input formats (file paths, SCP files, Kaldi-style ARKs)
 - **Scalable**: Built-in support for distributed evaluation using Slurm, with resume support for interrupted scoring runs
@@ -38,15 +53,23 @@ Try our interactive demo from the Interspeech 2024 Tutorial:
 
 ### Basic Installation
 
+Install the stable release from PyPI:
+
+```bash
+python -m pip install versa-speech-audio-toolkit==1.2.0
+```
+
 Python 3.10 or newer is required. Kaldi `ark`/`scp` audio input uses
 [OmniIO](https://github.com/wavlab-speech/omniio)'s Kaldi interface
 (`omniio>=0.1.2`, installed automatically). Existing `--io kaldi` commands,
 archive offsets, and `wav.scp` command pipes keep the same format.
 
+For example configs, tools, and development, use a checkout of the matching release:
+
 ```bash
-git clone https://github.com/wavlab-speech/versa.git
+git clone --branch v1.2.0 https://github.com/wavlab-speech/versa.git
 cd versa
-pip install .
+python -m pip install .
 ```
 
 The base install keeps dependency resolution light and includes the shared scorer
