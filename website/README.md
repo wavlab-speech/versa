@@ -35,8 +35,7 @@ The URL becomes available after the first successful Pages deployment.
 Update `index.html` for the home page, `styles.css` for its appearance, and
 `script.js` for the optional clipboard control. Documentation uses the shared
 `templates/docs.html` layout and `docs.css` stylesheet. `build.py` renders an
-explicit list of published Markdown files and selected README sections; add
-guides to its `PAGES` list. It rewrites hosted documentation links and copies
+explicit list of standalone Markdown guides; add guides to its `PAGES` list. It rewrites hosted documentation links and copies
 the visualization images locally. External papers and source repositories
 remain external. Unlisted planning documents are never included.
 
