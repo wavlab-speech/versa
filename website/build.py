@@ -54,6 +54,13 @@ PAGES = [
         None,
     ),
     (
+        "vox-profile",
+        "Vox-Profile",
+        "Describe speech and speaker traits using released profiling models.",
+        "docs/vox_profile.md",
+        None,
+    ),
+    (
         "visualization",
         "Visualization",
         "Turn evaluation results into reports and charts.",

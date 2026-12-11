@@ -1,0 +1,14 @@
+# Choose the released heads needed for your evaluation.
+- name: vox_profile
+  traits:
+    - voice_quality
+    - fluency
+    - emotion_dim
+    # - emotion
+    # - broad_accent
+    # - narrow_accent
+    # - age_sex
+  include_segments: true
+  # cache_dir: ./versa_cache/huggingface
+  # model_revisions:
+  #   voice_quality: 5c0df77121ce879d9cdb86040d376c0d1ac40174
