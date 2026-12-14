@@ -13,9 +13,8 @@
 VERSA (Versatile Evaluation of Speech and Audio) is a comprehensive toolkit for evaluating speech and audio quality. It provides seamless access to over 90 evaluation/profiling metrics with 10x variants, enabling researchers and developers to assess audio quality through multiple dimensions.
 
 ## 🚨 Exciting News
-- Dec 2026 - Added [Vox-Profile](docs/vox_profile.md) for reference-free speech
-  and speaker profiling, with seven configurable heads and optional timestamped
-  results ([PR #117](https://github.com/wavlab-speech/versa/pull/117)).
+- December 2026 - VERSA v1.2.0: expanded pretrained quality metrics and timestamped audio understanding, more reliable scoring, and a new documentation website.
+- September 2026 - VERSA v1.1.0: registry-backed metrics, metric discovery, local parallel scoring, reporting, SongEval, and WavLM speaker similarity.
 - May 2026 - Completed the metric object-oriented migration cleanup, including
   registry-backed corpus FAD, individual FAD, and KID metrics.
 - Sep 2025 - Add visualization and text LLM summarization supports for VERSA-v2.
