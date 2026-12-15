@@ -23,88 +23,82 @@ PAGES = [
         "Overview",
         "Find the right guide for your next evaluation.",
         "website/content/overview.md",
-        None,
     ),
     (
         "installation",
         "Installation",
         "Set up VERSA and the metric backends you need.",
-        "README.md",
-        "Installation",
+        "docs/installation.md",
     ),
     (
         "usage",
         "Usage guide",
         "Run evaluations locally or across a compute cluster.",
-        "README.md",
-        "Usage Examples",
+        "docs/usage.md",
     ),
     (
         "metrics",
         "Metric catalog",
         "Configuration keys, outputs, implementations, and references.",
         "docs/supported_metrics.md",
-        None,
     ),
     (
         "longcap",
         "LongCap",
         "Generate timestamped captions and evaluate saved results.",
         "docs/longcap.md",
-        None,
     ),
     (
         "visualization",
         "Visualization",
         "Turn evaluation results into reports and charts.",
         "docs/visualization.md",
-        None,
     ),
     (
         "community",
         "Community",
         "Explore projects and research using VERSA.",
         "docs/users.md",
-        None,
     ),
     (
         "citation",
         "Research & citation",
         "Cite the research behind VERSA.",
-        "README.md",
-        "Citation",
+        "docs/citation.md",
     ),
     (
         "contributing",
         "Contributing",
         "Add metrics and improve the toolkit.",
         "docs/contributing.md",
-        None,
     ),
     (
         "testing",
         "Testing & CI",
         "Run the project's development checks.",
         "docs/ci.md",
-        None,
     ),
     (
         "docstring-coverage",
         "Docstring coverage",
         "Coverage requirements and the documented audit.",
         "docs/docstring_coverage.md",
-        None,
     ),
     (
         "statistics",
         "Project statistics",
         "Current metric collection and GitHub activity, with sources and counting methodology.",
         "website/content/statistics.md",
-        None,
     ),
-    ("license", "License", "Terms for using and distributing VERSA.", "LICENSE", None),
+    (
+        "releases",
+        "Release history",
+        "Release highlights and historical milestones.",
+        "docs/release_history.md",
+    ),
+    ("license", "License", "Terms for using and distributing VERSA.", "LICENSE"),
 ]
-DOC_ROUTES = {source: slug for slug, _, _, source, section in PAGES if section is None}
+DOC_ROUTES = {source: slug for slug, _, _, source in PAGES}
 README_ROUTES = {
     "installation": "installation",
     "usage-examples": "usage",
@@ -113,6 +107,9 @@ README_ROUTES = {
     "contributing": "contributing",
     "license": "license",
     "quick-testing": "testing",
+    "whats-new": "releases",
+    "exciting-news": "releases",
+    "whats-new-in-v120": "releases",
 }
 
 
@@ -208,23 +205,12 @@ class HostedLinks(HTMLParser):
         self.parts.append("&#" + name + ";")
 
 
-def content_for(source, section):
-    """Read public source text and optionally extract one README section."""
+def content_for(source):
+    """Read a standalone public guide, omitting its layout-supplied title."""
     text = (REPO / source).read_text()
     if source == "LICENSE":
         return "```text\n" + text + "\n```"
-    if section:
-        chunks = re.split(r"(?m)^## ", text)
-        text = next(
-            chunk.split("\n", 1)[1]
-            for chunk in chunks[1:]
-            if chunk.split("\n", 1)[0].endswith(section)
-        )
-        if section == "Citation":
-            text = (
-                "[Read the VERSA paper](https://arxiv.org/abs/2412.17667).\n\n" + text
-            )
-    elif source != "website/content/overview.md":
+    if source != "website/content/overview.md":
         # The layout supplies the page title; retain every actual guide section.
         text = re.sub(r"\A#{1,2} [^\n]+\n", "", text, count=1)
     if source == "docs/supported_metrics.md":
@@ -259,7 +245,7 @@ def build():
             REPO / "scripts/visualization" / filename, OUT / "assets" / filename
         )
     template = (SITE / "templates/docs.html").read_text()
-    for index, (slug, title, description, source, section) in enumerate(PAGES):
+    for index, (slug, title, description, source) in enumerate(PAGES):
         current = route(slug).rstrip("/")
         root = "../" if not slug else "../../"
         renderer = markdown.Markdown(
@@ -267,9 +253,7 @@ def build():
             extension_configs={"toc": {"permalink": True, "toc_depth": "2-3"}},
         )
         content = (
-            statistics_markdown(stats)
-            if slug == "statistics"
-            else content_for(source, section)
+            statistics_markdown(stats) if slug == "statistics" else content_for(source)
         )
         rendered = renderer.convert(content)
         links = HostedLinks(source, current)
