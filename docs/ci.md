@@ -8,7 +8,7 @@ The CI workflow is defined in `.github/workflows/ci.yml` and consists of several
 
 1. **Code Quality**: Checks code formatting with Black and linting with Flake8
 2. **Installation Tests**: Builds a wheel and tests a clean installation on Python
-   3.8–3.12, including the oldest declared supported version
+   3.10–3.12, including the oldest declared supported version
 3. **Core Tests**: Runs the explicit base-dependency suite in
    `ci/pytest-core.ini`, including registry/configuration, import isolation,
    aggregation/reporting, mocked MAPSS, scorer entrypoints, and CPU workers
