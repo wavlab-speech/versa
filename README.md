@@ -79,6 +79,7 @@ Many metrics have multiple variants or outputs and require optional dependencies
 | [Installation](docs/installation.md) | Dependencies, checkpoints, caches |
 | [Usage](docs/usage.md) | Configs, input formats, scaling and resume |
 | [LongCap](docs/longcap.md) | Timestamped captions and caption evaluation |
+| [Vox-Profile](docs/vox_profile.md) | Reference-free speech and speaker trait profiling |
 | [Pretrained MOS](docs/pretrained_mos.md), [Distill-MOS](docs/distill_mos.md) | Setup and checkpoint validation status |
 | [Visualization](docs/visualization.md) | Aggregate scores, tables, reports and charts |
 | [Testing & CI](docs/ci.md) | Core tests, optional real-model tests, package validation |

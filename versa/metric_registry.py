@@ -145,6 +145,11 @@ METRIC_MODULES = (
         ("OwsmLidMetric", "register_owsm_lid_metric"),
     ),
     MetricModuleSpec(
+        "versa.utterance_metrics.vox_profile",
+        ("VoxProfileMetric", "register_vox_profile_metric"),
+        "Please install Vox-Profile following docs/vox_profile.md",
+    ),
+    MetricModuleSpec(
         "versa.utterance_metrics.log_wmse",
         ("LogWmseMetric", "register_log_wmse_metric"),
         "Please install torch-log-wmse and retry",

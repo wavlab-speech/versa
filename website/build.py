@@ -49,6 +49,12 @@ PAGES = [
         "docs/longcap.md",
     ),
     (
+        "vox-profile",
+        "Vox-Profile",
+        "Describe speech and speaker traits using released profiling models.",
+        "docs/vox_profile.md",
+    ),
+    (
         "visualization",
         "Visualization",
         "Turn evaluation results into reports and charts.",
