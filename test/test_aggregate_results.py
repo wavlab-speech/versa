@@ -41,6 +41,31 @@ def test_partial_scores_round_trip_and_match_report_means(tmp_path):
     )
 
 
+def test_report_reads_aggregate_directory_without_parsing_averages(tmp_path):
+    """Read all utterances and other result files, excluding the summary."""
+    (tmp_path / "result.1.txt").write_text(
+        '{"key":"a","score":2}\n{"key":"a","score":4}\n', encoding="utf-8"
+    )
+    output = tmp_path / "scores"
+    aggregate_results(str(tmp_path), str(output), 1)
+    (output / "other.txt").write_text('{"key":"b","score":6}\n', encoding="utf-8")
+
+    records = read_result_records(str(output))
+
+    assert sorted(row["score"] for row in records) == [2, 4, 6]
+    assert analyze_records(records)["summary"] == {"score": 4}
+    with pytest.raises(ValueError, match=r"avg_result\.txt:1"):
+        read_result_records(str(output / "avg_result.txt"))
+
+
+def test_report_reads_standalone_average_filename(tmp_path):
+    """Keep an ordinary record file with no paired utterance output."""
+    (tmp_path / "avg_result.txt").write_text(
+        '{"key":"a","score":2}\n', encoding="utf-8"
+    )
+    assert read_result_records(str(tmp_path))[0]["score"] == 2
+
+
 def test_nonfinite_values_are_null_in_standard_json(tmp_path):
     """Normalize nonfinite constants and overflowing exponents, even when nested."""
     (tmp_path / "result.1.txt").write_text(

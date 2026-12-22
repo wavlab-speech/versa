@@ -125,7 +125,12 @@ rather than silently disappearing.
 
 Job aggregation writes genuine JSONL to `utt_result.txt`, recursively replacing
 nonfinite numbers with JSON null. It keeps `avg_result.txt` in its existing
-`name: value` format. Report input mode continues to read historical Python dictionary records;
+`name: value` format. When reading a directory containing both files,
+`versa-aggregate` and `versa-visualize` skip `avg_result.txt` and read all other
+result files. If the directory also contains the original job chunks, pass
+`utt_result.txt` directly to avoid counting those observations twice.
+
+Report input mode continues to read historical Python dictionary records;
 numbered job chunks require JSON objects.
 Blank lines are ignored; malformed records or non-object rows raise an error
 with the file and line number before aggregation opens its output files.

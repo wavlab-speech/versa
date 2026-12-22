@@ -610,7 +610,8 @@ def _metric_name_candidates(metric: str) -> List[str]:
 def _collect_input_paths(input_path: str) -> List[Path]:
     """List a result file or supported files directly inside a directory.
 
-    Raise FileNotFoundError if the path contains no recognized result files."""
+    In a job output directory, exclude the avg_result.txt summary paired
+    with utt_result.txt. Raise FileNotFoundError if no results are found."""
     path = Path(input_path)
     if path.is_file():
         return [path]
@@ -618,6 +619,8 @@ def _collect_input_paths(input_path: str) -> List[Path]:
         paths: List[Path] = []
         for pattern in ("*.jsonl", "*.json", "*.txt", "*.jl"):
             paths.extend(sorted(path.glob(pattern)))
+        if (path / "utt_result.txt").is_file():
+            paths = [item for item in paths if item.name != "avg_result.txt"]
         if paths:
             return paths
     raise FileNotFoundError(f"No result files found at {input_path}")
