@@ -30,6 +30,7 @@ METRIC_CATEGORIES = {
         "sheet_ssqa",
         "utmosv2",
         "distill_mos",
+        "jev_nisqa_live",
         "scoreq_nr",
         "scoreq_ref",
         "noresqa",

@@ -35,6 +35,15 @@ python -m pip install git+https://github.com/wavlab-speech/versa.git@v1.2.0
 Metric-specific dependencies are optional. See the [installation guide](docs/installation.md)
 for extras, model checkpoints, ESPnet integration, and offline setup.
 
+For optional [Jev Tiny phone speech quality scoring](docs/jev_nisqa_live.md),
+run these commands from a checkout containing the metric, then follow the guide
+to prepare the weights. Use a separate environment if you need Transformers 4.x.
+
+```bash
+python -m pip install .
+bash tools/install_jev_nisqa_live.sh
+```
+
 ## 🔧 Usage Examples
 
 Run a small reference-based evaluation with the included audio samples:

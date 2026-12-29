@@ -87,6 +87,7 @@ We include x mark if the metric is auto-installed in versa.
 | 65 |   | DNSMOS-C dataset-specific (checkpoint parity pending) | dnsmos_c | dnsmos_c_mean, dnsmos_c_variance | [Setup and validation](pretrained_mos.md) | [paper](https://arxiv.org/abs/2606.26903) |
 | 66 |   | Distill-MOS variant 7 (adapter; checkpoint parity pending) | distill_mos | distill_mos | [Setup and validation](distill_mos.md) | [paper](https://arxiv.org/abs/2502.05356) |
 | 67 |   | CAL-MOS W2V-BERT 2.0 / BVCC (checkpoint parity pending) | calmos | calmos_mos | [Setup and validation](pretrained_mos.md#cal-mos) | [paper](https://arxiv.org/abs/2609.14956) |
+| 68 |   | Jev Tiny NISQA Live phone speech quality (1–5) | jev_nisqa_live | jev_nisqa_live | [Installer](../tools/install_jev_nisqa_live.sh) · [Setup and validation](jev_nisqa_live.md) | [Jev](https://arxiv.org/abs/2610.21614) |
 
 
 ### Dependent Metrics

@@ -77,7 +77,7 @@ def _score_utterance_worker(utterance):
     scorer = VersaScorer(MetricRegistry())
 
     metric_names = _worker_metric_suite.metrics.keys()
-    gen_sr, gen_wav = scorer._load_utterance_input(
+    gen_sr, gen_wav, original = scorer._load_utterance_input(
         gen_file, io, key, "generated", metric_names
     )
     if gen_wav is None:
@@ -85,7 +85,7 @@ def _score_utterance_worker(utterance):
 
     gt_wav, gt_sr = None, None
     if gt_file is not None:
-        gt_sr, gt_wav = scorer._load_utterance_input(
+        gt_sr, gt_wav, _ = scorer._load_utterance_input(
             gt_file, io, key, "ground truth", metric_names
         )
         if gt_wav is None:
@@ -97,7 +97,11 @@ def _score_utterance_worker(utterance):
         signatures=metric_signatures(_worker_metric_suite.metrics),
     )
     return processor.process_batch(
-        [UtteranceTask(key, gen_wav, gt_wav, gen_sr, text, pending, None, inputs)]
+        [
+            UtteranceTask(
+                key, gen_wav, gt_wav, gen_sr, text, pending, None, inputs, original
+            )
+        ]
     )[0]
 
 
@@ -177,6 +181,7 @@ def _metric_cache_namespace(metric_name, metric_config=None):
         return "huggingface" if backend == "huggingface" else "espnet_model_zoo"
     if name.startswith(("qwen2_audio_", "qwen_omni_")) or name in {
         "hubert_wer",
+        "jev_nisqa_live",
         "pam",
     }:
         return "huggingface"
@@ -635,6 +640,7 @@ class UtteranceTask(NamedTuple):
     pending: Optional[Any] = None
     existing: Optional[Dict[str, Any]] = None
     inputs: Optional[str] = None
+    original_audio: Optional[tuple] = None
 
 
 class ScoreProcessor:
@@ -688,6 +694,8 @@ class ScoreProcessor:
                 "text": task.text,
                 "general_cache": {"whisper_hyp_text": None},
             }
+            if task.original_audio is not None:
+                metadata["original_audio"] = task.original_audio
             utt_score = _score_with_status(
                 self.metric_suite,
                 task.key,
@@ -898,7 +906,7 @@ class VersaScorer:
                     continue
 
                 # Step1: Load and validate the prediction.
-                gen_sr, gen_wav = self._load_utterance_input(
+                gen_sr, gen_wav, original = self._load_utterance_input(
                     gen_files[key], io, key, "generated", metric_suite.metrics.keys()
                 )
                 if gen_wav is None:
@@ -915,7 +923,7 @@ class VersaScorer:
                         _record_skip(run_status)
                         continue
 
-                    gt_sr, gt_wav = self._load_utterance_input(
+                    gt_sr, gt_wav, _ = self._load_utterance_input(
                         gt_files[key],
                         io,
                         key,
@@ -948,6 +956,7 @@ class VersaScorer:
                     pending_by_key.get(key),
                     existing_scores.get(key),
                     input_signatures.get(key),
+                    original,
                 )
                 cache_info.append(utterance_info)
 
@@ -1417,14 +1426,21 @@ class VersaScorer:
         return score_info
 
     def _load_utterance_input(self, value, io, key, role, metric_names):
-        """Pass through parsed captions or load and validate a normal waveform."""
+        """Return rate, validated input and optional pre-alignment prediction.
+
+        Preserve the first channel before normalization for Jev. Pairwise
+        metrics still use the usual normalized and rate-aligned waveforms.
+        """
         if io == "caption_jsonl":
-            return None, value
-        sample_rate, waveform = load_audio(value, io)
-        waveform = wav_normalize(waveform)
+            return None, value, None
+        sample_rate, raw = load_audio(value, io)
+        waveform = wav_normalize(raw)
         if not self._validate_audio(waveform, sample_rate, key, role, metric_names):
-            return sample_rate, None
-        return sample_rate, waveform
+            return sample_rate, None, None
+        original = None
+        if role == "generated" and "jev_nisqa_live" in metric_names:
+            original = (sample_rate, raw[:, 0] if raw.ndim > 1 else raw)
+        return sample_rate, waveform, original
 
     def _validate_audio(
         self,
