@@ -92,7 +92,7 @@ class JevNisqaLiveMetric(BaseMetric):
     def compute(self, predictions, references=None, metadata=None):
         """Rate one mono waveform and return `jev_nisqa_live` (1–5, higher is better).
 
-        Pass normalized floating point or signed PCM16 with a positive integer
+        Pass normalized floats or signed int16/int32 PCM with a positive integer
         sample_rate in metadata (default 16000). Invalid samples raise ValueError.
         No reference or transcript is needed. The file scorer supplies the
         original mono audio before alignment with any reference.
@@ -109,14 +109,16 @@ class JevNisqaLiveMetric(BaseMetric):
         waveform = np.asarray(predictions)
         if waveform.ndim != 1 or not waveform.size:
             raise ValueError("Jev requires a nonempty mono waveform")
-        if waveform.dtype == np.int16:
-            waveform = waveform.astype(np.float32) / 32768
+        if waveform.dtype in (np.int16, np.int32):
+            # Kaldi reads PCM_24 left-aligned in int32, on the same scale as PCM_32.
+            # Use float64 to retain the low bits of full-scale int32 samples.
+            waveform = waveform.astype(np.float64) / -np.iinfo(waveform.dtype).min
         if (
             waveform.dtype.kind != "f"
             or not np.isfinite(waveform).all()
             or np.max(np.abs(waveform)) > 1
         ):
-            raise ValueError("Jev requires finite floats in [-1, 1] or signed PCM16")
+            raise ValueError("Jev requires finite floats in [-1, 1] or int16/int32 PCM")
         # PCM WAV preserves the source frame count used by the SDK when resampling.
         with TemporaryDirectory(prefix="versa-jev-") as directory:
             path = Path(directory) / "input.wav"

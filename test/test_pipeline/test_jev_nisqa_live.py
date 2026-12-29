@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import numpy as np
+import pytest
 import soundfile as sf
 import yaml
 
@@ -44,14 +45,24 @@ def test_scorer_keeps_one_backend_for_two_rates(tmp_path, monkeypatch):
     assert sorted(float(row["jev_nisqa_live"]) for row in rows) == [2.0, 3.0]
 
 
-def test_kaldi_pcm16_matches_wav_and_preserves_full_scale(tmp_path, monkeypatch):
-    """Kaldi and WAV must present the same signed PCM16 samples to the model."""
-    pcm = np.tile(np.array([-32768, -13, 0, 3217, 32767], dtype=np.int16), 1000)
+@pytest.mark.parametrize("bits", [16, 24, 32])
+@pytest.mark.parametrize("stereo", [False, True])
+def test_kaldi_pcm_matches_soundfile(tmp_path, monkeypatch, bits, stereo):
+    """Keep every signed PCM bit and the first channel in both audio readers."""
+    scale = 1 << (bits - 1)
+    dtype = np.int16 if bits == 16 else np.int32
+    pcm = np.tile(np.array([-scale, -13, 0, 3217, scale - 1], dtype=dtype), 1000)
+    expected = pcm.astype(np.float64) / scale
+    if bits == 24:
+        # libsndfile stores 24-bit samples in the high bits of an int32.
+        pcm <<= 8
+    if stereo:
+        pcm = np.column_stack((pcm, np.zeros_like(pcm)))
     observed = []
 
     def score(path):
         """Capture the PCM delivered to the real frontend."""
-        observed.append(sf.read(path)[0])
+        observed.append(sf.read(path))
         return 3.25
 
     monkeypatch.setattr(jev_nisqa_live, "_load_scorer", lambda **config: score)
@@ -60,16 +71,17 @@ def test_kaldi_pcm16_matches_wav_and_preserves_full_scale(tmp_path, monkeypatch)
         [{"name": "jev_nisqa_live"}], use_gt=False, use_gpu=False
     )
     wav = tmp_path / "full-scale.wav"
-    sf.write(wav, pcm, 16000, subtype="PCM_16")
+    sf.write(wav, pcm, 16000, subtype=f"PCM_{bits}")
     scp = tmp_path / "wav.scp"
     scp.write_text(f"high {wav}\n")
     for io in ["kaldi", "soundfile"]:
         inputs = audio_loader_setup(str(scp), io)
         rows = scorer.score_utterances(inputs, metrics, io=io)
         assert rows[0]["jev_nisqa_live"] == 3.25
-    for samples in observed:
-        np.testing.assert_array_equal(samples, pcm.astype(np.float64) / 32768)
     assert len(observed) == 2
+    for samples, rate in observed:
+        assert rate == 16000
+        np.testing.assert_array_equal(samples, expected)
 
 
 def test_reference_alignment_does_not_change_jev(tmp_path, monkeypatch):
