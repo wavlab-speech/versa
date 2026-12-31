@@ -21,6 +21,8 @@
 # More model_tag can be from the ESPnet huggingface https://huggingface.co/espnet .
 # The default model is `espnet/owsm_v3.1_ebf`.
 # NOTE(jiatong): further aggregation are necessary for corpus-level WER/CER
+# OWSM is multilingual. Set src_lang to the ISO 639-3 code of the language (e.g. jpn,
+# kor, cmn), or to none to detect it for each utterance. The default is eng.
 # --owsm_hyp_text: the hypothesis from ESPnet ASR decoding
 # --ref_text: reference text (after cleaner)
 # --owsm_wer_delete: delete errors
@@ -35,6 +37,7 @@
   model_tag: default
   beam_size: 5
   text_cleaner: whisper_basic
+  src_lang: eng
 
 
 # Word/character error rate with OpenAI-Whisper model

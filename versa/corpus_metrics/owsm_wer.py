@@ -32,10 +32,13 @@ def owsm_wer_setup(
     text_cleaner="whisper_basic",
     use_gpu=True,
     cache_dir=None,
+    src_lang="eng",
 ):
     """Load OWSM for ASR without predicted timestamps and construct its text cleaner.
 
-    Use the requested beam size and device, optionally caching model-zoo assets."""
+    Use the requested beam size and device, optionally caching model-zoo assets.
+    src_lang is an ISO 639-3 code known to the model, or "none" to detect the
+    language of each utterance. An unknown code raises ValueError."""
     if model_tag == "default":
         model_tag = "espnet/owsm_v3.1_ebf"
     device = "cuda" if use_gpu else "cpu"
@@ -66,13 +69,20 @@ def owsm_wer_setup(
             predict_time=False,
             **model_kwargs,
         )
+    if src_lang != "none" and f"<{src_lang}>" not in model.s2t_model.token_list:
+        raise ValueError(f"{model_tag} does not support src_lang={src_lang!r}")
     textcleaner = TextCleaner(text_cleaner)
     if "whisper" in text_cleaner:
         if importlib.util.find_spec("whisper") is None:
             logging.warning(
                 "Whipser-based cleaner is used but openai-whisper is not installed"
             )
-    wer_utils = {"model": model, "cleaner": textcleaner, "beam_size": beam_size}
+    wer_utils = {
+        "model": model,
+        "cleaner": textcleaner,
+        "beam_size": beam_size,
+        "src_lang": src_lang,
+    }
     return wer_utils
 
 
@@ -99,6 +109,26 @@ def format_timestamp(
     )
 
 
+def owsm_detect_language(model, speech):
+    """Return the ISO 639-3 code of the most probable language of 16 kHz mono speech.
+
+    Run one decoder step of the loaded OWSM recognizer on the first 30 seconds, and
+    compare only its language symbols."""
+    s2t_model = model.s2t_model
+    speech = librosa.util.fix_length(speech, size=(TARGET_FS * CHUNK_SIZE))
+    speech = torch.as_tensor(
+        speech, dtype=getattr(torch, model.dtype), device=model.device
+    ).unsqueeze(0)
+    lengths = torch.tensor([speech.size(1)], device=model.device)
+    enc, _ = s2t_model.encode(speech=speech, speech_lengths=lengths)
+    start = torch.tensor([[s2t_model.sos]], device=model.device)
+    scores, _ = s2t_model.decoder.batch_score(start, [None], enc)
+    first = s2t_model.token_list.index("<abk>")
+    last = s2t_model.token_list.index("<zul>")
+    best = first + int(scores[0, first : last + 1].argmax())
+    return s2t_model.token_list[best][1:-1]
+
+
 def owsm_predict(
     model,
     speech,
@@ -114,7 +144,7 @@ def owsm_predict(
         model (torch.nn.Module): OWSM model.
         speech (np.ndarray): speech signal < 120s (time,)
         fs (int): sampling rate in Hz.
-        src_lang (str): source language in ISO 639-2 Code.
+        src_lang (str): source language in ISO 639-3 code, or "none" to detect it.
         beam_size (int): beam size used in beam search.
         long_form (bool): perform long-form decoding for audios longer than 30s.
             If an exception happens, it will fall back to standard decoding on the
@@ -128,12 +158,8 @@ def owsm_predict(
 
     assert fs == 16000, (fs, 16000)
 
-    # Detect language using the first 30s of speech
     if src_lang == "none":
-        # default 30 seconds chunk for owsm training
-        src_lang = model(
-            librosa.util.fix_length(speech, size=(TARGET_FS * CHUNK_SIZE))
-        )[0][0].strip()[1:-1]
+        src_lang = owsm_detect_language(model, speech)
     lang_sym = f"<{src_lang}>"
 
     # ASR or ST
@@ -178,8 +204,8 @@ def owsm_levenshtein_metric(wer_utils, pred_x, ref_text, fs=16000):
 
     Args:
         wer_utils (dict): a utility dict for WER calculation.
-            including: owsm model ("model"), text cleaner ("textcleaner"), and
-            beam size ("beam size")
+            including: owsm model ("model"), text cleaner ("cleaner"),
+            beam size ("beam_size"), and source language ("src_lang", "eng" if absent)
         pred_x (np.ndarray): test signal (time,)
         ref_text (string): reference transcript
         fs (int): sampling rate in Hz
@@ -194,7 +220,7 @@ def owsm_levenshtein_metric(wer_utils, pred_x, ref_text, fs=16000):
             wer_utils["model"],
             pred_x,
             fs,
-            src_lang="eng",
+            src_lang=wer_utils.get("src_lang", "eng"),
             beam_size=wer_utils["beam_size"],
             long_form=len(pred_x) > CHUNK_SIZE * fs,
         )
@@ -255,12 +281,14 @@ class OwsmWerMetric(BaseMetric):
         self.text_cleaner = self.config.get("text_cleaner", "whisper_basic")
         self.use_gpu = self.config.get("use_gpu", True)
         self.cache_dir = self.config.get("cache_dir", "versa_cache/espnet_model_zoo")
+        self.src_lang = self.config.get("src_lang", "eng")
         self.wer_utils = owsm_wer_setup(
             model_tag=self.model_tag,
             beam_size=self.beam_size,
             text_cleaner=self.text_cleaner,
             use_gpu=self.use_gpu,
             cache_dir=self.cache_dir,
+            src_lang=self.src_lang,
         )
 
     def compute(self, predictions, references=None, metadata=None):
