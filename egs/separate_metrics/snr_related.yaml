@@ -5,3 +5,6 @@
 # -- ci-sdr: scale-invariant signal to distortion ratio
 # -- si-snri: scale-invariant signal to noise ratio improvement
 - name: signal_metric
+  # Set to true to subtract the mean of each signal before SI-SNR, so that a DC
+  # offset does not count as distortion. The other scores do not change.
+  zero_mean: false

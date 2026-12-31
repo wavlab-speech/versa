@@ -27,7 +27,7 @@ def calculate_si_snr(
     Sources must already be aligned. Forward zero_mean, clamp_db, and pairwise
     to fast_bss_eval. With return_per_source, return (mean, flattened scores);
     pairwise mode flattens all pairwise scores rather than only aligned pairs."""
-    # TODO(jiatong): pass zero_mean and clamp_db setup to the function
+    # TODO(jiatong): pass clamp_db setup to the function
     pred_x = torch.from_numpy(pred_x).float()
     gt_x = torch.from_numpy(gt_x).float()
 
@@ -63,7 +63,7 @@ def calculate_ci_sdr(pred_x, gt_x, filter_length=512, return_per_source=False):
     return (mean, values) if return_per_source else mean
 
 
-def signal_metric(pred_x, gt_x, compute_permutation=False):
+def signal_metric(pred_x, gt_x, compute_permutation=False, zero_mean=None):
     """Return mean SDR, SIR, SAR, SI-SNR, and CI-SDR in dB for paired sources.
 
     Accept mono (samples,) or (sources, samples) arrays with equal source counts.
@@ -72,9 +72,11 @@ def signal_metric(pred_x, gt_x, compute_permutation=False):
     compute_permutation is enabled, use fast_bss_eval to align estimates to
     references and reuse that assignment for SI-SNR and CI-SDR; permutation[j]
     is the estimate index assigned to reference j. Otherwise use the supplied
-    source order and mir_eval for SDR/SIR/SAR. Single-source output contains
-    only the five mean keys. Missing source-count agreement raises ValueError;
-    backend validation errors propagate and scores are not clipped."""
+    source order and mir_eval for SDR/SIR/SAR. If zero_mean is enabled, subtract
+    the mean of each signal before computing SI-SNR; the other metrics always use
+    the signals as given. Single-source output contains only the five mean keys.
+    Missing source-count agreement raises ValueError; backend validation errors
+    propagate and scores are not clipped."""
     # Expected input: (channel, samples)
     if pred_x.ndim == 1:
         pred_x = pred_x[np.newaxis, :]
@@ -124,7 +126,9 @@ def signal_metric(pred_x, gt_x, compute_permutation=False):
         # pairing rather than each choosing its own.
         pred_x = pred_x[np.asarray(perm)]
 
-    si_snr, si_snr_per_src = calculate_si_snr(pred_x, gt_x, return_per_source=True)
+    si_snr, si_snr_per_src = calculate_si_snr(
+        pred_x, gt_x, zero_mean=zero_mean, return_per_source=True
+    )
     ci_sdr_val, ci_sdr_per_src = calculate_ci_sdr(pred_x, gt_x, return_per_source=True)
 
     out = {
@@ -154,8 +158,9 @@ class SignalMetric(BaseMetric):
     def _setup(self):
         # Off by default so single-source behaviour is byte-identical to
         # before; multi-source users opt in.
-        """Retain the opt-in source-permutation setting without loading a model."""
+        """Retain the opt-in permutation and zero-mean settings without loading a model."""
         self.compute_permutation = bool(self.config.get("compute_permutation", False))
+        self.zero_mean = bool(self.config.get("zero_mean", False))
 
     def compute(self, predictions, references=None, metadata=None):
         """Score required mono or source/sample prediction and reference arrays.
@@ -171,6 +176,7 @@ class SignalMetric(BaseMetric):
             np.asarray(predictions),
             np.asarray(references),
             compute_permutation=self.compute_permutation,
+            zero_mean=self.zero_mean,
         )
 
     def get_metadata(self):
@@ -192,7 +198,8 @@ def _signal_metadata():
         description=(
             "Reference-based SDR, SIR, SAR, SI-SNR, and CI-SDR metrics. Set "
             "compute_permutation=true for multi-source outputs to resolve the "
-            "optimal source-to-reference assignment before scoring."
+            "optimal source-to-reference assignment before scoring. Set "
+            "zero_mean=true to subtract the mean of each signal before SI-SNR."
         ),
         implementation_source="https://github.com/espnet/espnet",
     )
